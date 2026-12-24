@@ -18,8 +18,8 @@ struct SilentApp: App {
         #if DEBUG
         if CommandLine.arguments.contains("-pillgallery") {
             PillGallery()
-        } else if CommandLine.arguments.contains("-lab") {
-            PipLabView().frame(width: 300, height: 75)
+        } else if CommandLine.arguments.contains("-demo") {
+            Backdrop(kind: .waiting).task { await Island.shared.demo() }
         } else if CommandLine.arguments.contains("-film") {
             PillFilm()
         } else if CommandLine.arguments.contains("-setup") {

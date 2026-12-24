@@ -1,57 +1,123 @@
 name: iOS app
 on:
+  push:
+    branches: [main]
+    paths: ["ios/**", "docs/phrases_open_apps.txt", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "docs/phrases_open_apps.txt", ".github/workflows/ios.yml"]
   workflow_dispatch:
-    inputs: {os: {type: string, default: macos-15}}
+
 jobs:
-  ipa:
-    runs-on: ${{ inputs.os || 'macos-15' }}
+  build:
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
-          brew install xcodegen >/dev/null; cd ios && xcodegen generate
-          xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
-          cd build/Build/Products/Release-iphoneos
-          grep -o '[A-Za-z]*Intent"' SilentPrompts.app/Metadata.appintents/extract.actionsdata | sort -u; ls SilentPrompts.app/PlugIns
-          mkdir Payload && cp -R SilentPrompts.app Payload/ && zip -qry "$GITHUB_WORKSPACE/Silent-unsigned.ipa" Payload
-      - uses: actions/upload-artifact@v4
-        with: {name: Silent-unsigned-ipa, path: Silent-unsigned.ipa}
-  lab:
-    strategy: {fail-fast: false, matrix: {part: [iphone]}}
-    runs-on: ${{ inputs.os || 'macos-15' }}
-    steps:
-      - uses: actions/checkout@v4
-      - env: {PART: "${{ matrix.part }}"}
+      - name: Use the newest Xcode 26 (iOS 26 lets the Action Button command run behind the current app)
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
-          brew install xcodegen >/dev/null; cd ios && xcodegen generate
-          (cd Core && swift test 2>&1 | grep -E 'error|failed|Executed' | sort -u)
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Logic tests (swift test)
+        run: swift test --package-path ios/Core
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Build unsigned app
+        run: |
+          cd ios
+          xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Check the button command and background modes made it into the app
+        run: |
+          cd ios/build/Build/Products/Release-iphoneos/SilentPrompts.app
+          grep -o 'ReadLips[A-Za-z]*' Metadata.appintents/extract.actionsdata | sort -u | tee /dev/stderr | grep -qx ReadLipsIntent
+          plutil -extract UIBackgroundModes json -o - Info.plist | tee /dev/stderr | grep -q voip
+          grep -o 'StartKeyboardIntent' Metadata.appintents/extract.actionsdata | sort -u | grep -qx StartKeyboardIntent
+          grep -o 'SilentIntent' Metadata.appintents/extract.actionsdata | sort -u | grep -qx SilentIntent
+          plutil -extract NSExtension.NSExtensionPointIdentifier raw PlugIns/SilentWidgets.appex/Info.plist | grep -qx com.apple.widgetkit-extension
+          plutil -extract NSExtension.NSExtensionPointIdentifier raw PlugIns/SilentKeyboard.appex/Info.plist | grep -qx com.apple.keyboard-service
+          plutil -extract NSExtension.NSExtensionAttributes.RequestsOpenAccess raw PlugIns/SilentKeyboard.appex/Info.plist | grep -qx true
+      - name: Package .ipa
+        run: |
+          cd ios/build/Build/Products/Release-iphoneos
+          mkdir Payload && cp -R SilentPrompts.app Payload/
+          zip -qry ../../../../Silent-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Silent-unsigned-ipa
+          path: ios/Silent-unsigned.ipa
+
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode 26 (iOS 26 lets the Action Button command run behind the current app)
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Launch in the simulator (no camera there; this catches crashes and shows the pill's look)
+        run: |
+          cd ios
           xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
-          set +e
-          mkdir -p shots /tmp/ui
-          pics() { (cd $1; for f in *.png; do f=${f%.png}; sips -Z 1000 -s format jpeg $f.png --out $f.jpg >/dev/null; echo "SHOT-$f $(base64 -i $f.jpg | tr -d '\n')"; done); }
-          K=$([ $PART = ipad ] && echo 'iPad (Pro|Air)' || echo 'iPhone 1[67] Pro ')
-          ID=$(xcrun simctl list devices available | grep -E "$K" | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl bootstatus "$ID" -b >/dev/null
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro ' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
-          if [ $PART = ipad ]; then
-            for m in resize open-intent-web open-ls; do
-              xcrun simctl launch --console-pty --terminate-running-process "$ID" com.lironse.silentprompts -lab $m > /tmp/$m.log 2>&1 &
-              for i in $(seq 40); do grep -q "LAB started" /tmp/$m.log && break; sleep 0.5; done
-              if [ $m = resize ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force /tmp/r.mov & V=$!; sleep 19; kill -INT $V; wait $V; else sleep 7; xcrun simctl io "$ID" screenshot shots/$m.png; fi
-              echo "== $m"; grep -E "LAB (ratio|Open|LSA|state|failed)" /tmp/$m.log
-              xcrun simctl terminate "$ID" com.apple.Maps
-            done
-            echo "MOV-r $(base64 -i /tmp/r.mov | tr -d '\n')"
-            pics shots
-          else
-            xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -film; sleep 1
-            for i in $(seq 1 12); do xcrun simctl io "$ID" screenshot shots/film$(printf %02d $i).png 2>/dev/null; sleep 0.4; done
-            xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -pillgallery; sleep 3; xcrun simctl io "$ID" screenshot shots/gallery.png
-            xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -setup; sleep 3; xcrun simctl io "$ID" screenshot shots/setup.png
-            pics shots
-            xcodebuild test-without-building -project SilentPrompts.xcodeproj -scheme SilentPrompts -derivedDataPath buildsim -destination "id=$ID" 2>&1 | grep -E "LAB|Test Case|error" | head -40
-            pics /tmp/ui
-          fi
+          mkdir -p shots
+          xcrun simctl launch "$ID" com.lironse.silentprompts -pillgallery; sleep 6
+          xcrun simctl io "$ID" screenshot shots/pill.png
+          xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts; sleep 6
+          xcrun simctl io "$ID" screenshot shots/app.png
+          xcrun simctl spawn "$ID" launchctl list | grep silentprompts
+          shoot() { xcrun simctl launch --terminate-running-process "$1" com.lironse.silentprompts "$2"; sleep 6; xcrun simctl io "$1" screenshot "shots/$3.png"; }
+          shoot "$ID" -settings settings; shoot "$ID" -setup setup; shoot "$ID" -keyboard keyboard
+          # The Dynamic Island over the Home Screen, playing Settings > Try it.
+          mkdir -p /tmp/ui
+          xcodebuild test-without-building -project SilentPrompts.xcodeproj -scheme SilentPrompts -derivedDataPath buildsim -destination "id=$ID" 2>&1 | grep -E "Test Case|error"
+          cp /tmp/ui/*.png shots/
+          # iOS 18 has no Liquid Glass: check that the fallback runs there and looks right.
+          OLD=$(xcrun simctl list devices available | sed -n '/-- iOS 18/,/^-- /p' | grep -E 'iPhone 16' | head -1 | grep -oE '[0-9A-F-]{36}' || true)
+          if [ -n "$OLD" ]; then
+            xcrun simctl bootstatus "$OLD" -b > /dev/null
+            xcrun simctl install "$OLD" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
+            shoot "$OLD" -pillgallery old-pill; shoot "$OLD" -none old-app; shoot "$OLD" -settings old-settings; shoot "$OLD" -keyboard old-keyboard
+            xcrun simctl spawn "$OLD" launchctl list | grep silentprompts
+            xcrun simctl shutdown "$OLD"
+          else echo "no iOS 18 simulator on this machine"; fi
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+      - name: Press the button in the simulator (stand-in PC and camera), expect the app link, then the hand-off link
+        run: |
+          cd ios
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install websockets
+          /tmp/venv/bin/python fake_pc.py > /tmp/pc.log 2>&1 &
+          sleep 2
+          IPAD=$(xcrun simctl list devices available | grep -E 'iPad (Pro|Air)' | tail -1 | grep -oE '[0-9A-F-]{36}')  # has Picture in Picture; the iPhone simulator may not
+          xcrun simctl bootstatus "$IPAD" -b > /dev/null
+          xcrun simctl install "$IPAD" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
+          OK=1
+          for D in "iphone $SIM" "ipad $IPAD"; do
+            set -- $D
+            echo "=== $1"
+            xcrun simctl launch --console-pty --terminate-running-process "$2" com.lironse.silentprompts -button -serverURL http://127.0.0.1:8123/ -handoff YES > "/tmp/$1.log" 2>&1 &
+            # A cold simulator can take a while to launch an app: wait for the log instead of a fixed time.
+            for i in $(seq 60); do grep -q "pill window: [uf]" "/tmp/$1.log" && break; sleep 1; done
+            sleep 1; xcrun simctl io "$2" screenshot "shots/$1-1.png" 2>/dev/null
+            for i in $(seq 25); do grep -q "TEST 2" "/tmp/$1.log" && break; sleep 1; done
+            sleep 1; xcrun simctl io "$2" screenshot "shots/$1-2.png" 2>/dev/null
+            head -c 6000 "/tmp/$1.log"
+            grep -q "TEST 1 got instagram://app" "/tmp/$1.log" && grep -q "TEST 2 got shortcuts://run-shortcut?name=Silent%20Ask&input=text&text=what%20is%20the%20weather%20today" "/tmp/$1.log" || OK=0
+          done
+          find ~/Library/Logs/DiagnosticReports -name 'SilentPrompts*' -exec grep -aoE '"(symbol|queue|type|signal)" ?: ?"[^"]*"' {} \; | head -60
+          grep -q "pill window: up" /tmp/ipad.log && grep -q "pill already up" /tmp/ipad.log && [ $OK = 1 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: ios/shots
+      - name: Print small copies of the pictures in the log
+        if: always()
+        run: |
+          set +x; cd ios/shots
+          for f in *.png; do f=${f%.png}; sips -Z 1000 -s format jpeg $f.png --out /tmp/$f.jpg >/dev/null; echo "SHOT-$f $(base64 -i /tmp/$f.jpg | tr -d '\n')"; done

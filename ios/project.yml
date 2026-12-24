@@ -91,19 +91,19 @@ targets:
         CFBundleDisplayName: Silent
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
-  LabTests:
+  IslandTests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [LabTests]
+    sources: [IslandTests]
     dependencies:
       - target: SilentPrompts
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts.labtests
+        PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts.islandtests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
   SilentPrompts:
     build:
       targets: {SilentPrompts: all}
     test:
-      targets: [LabTests]
+      targets: [IslandTests]

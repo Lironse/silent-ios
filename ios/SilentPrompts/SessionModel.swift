@@ -22,7 +22,7 @@ final class SessionModel: ObservableObject {
         didSet {
             window.pill.state = pill
             guard overlay, pill != oldValue else { return }
-            MainActor.assumeIsolated { PillSurface.shared.show(pill) }
+            MainActor.assumeIsolated { Island.shared.show(pill) }
         }
     }
 
@@ -125,8 +125,7 @@ final class SessionModel: ObservableObject {
             begin()
             guard phase != .failed else { return }  // no server link yet: stay in Silent
             overlay = true
-            window.thin = Settings.surface != .window
-            PillSurface.shared.start()
+            window.thin = Island.shared.start()
             window.start { [weak self] ok in
                 guard let self else { return }
                 if ok { self.leaveScreen() } else { self.overlay = false }  // no window: carry on inside the app
@@ -196,7 +195,7 @@ final class SessionModel: ObservableObject {
         lowLight.reset(); tracker.lift = false; camera.setLowLight(false)
         updateLight()
         show(.waiting, "Paused")
-        MainActor.assumeIsolated { PillSurface.shared.stop() }
+        MainActor.assumeIsolated { Island.shared.stop() }
         postDictation(error: why)
         answer(.failure(SilentError(message: why)))
     }
@@ -468,8 +467,7 @@ final class SessionModel: ObservableObject {
         reset()
         keyboardStandby = true
         overlay = true
-        window.thin = Settings.surface != .window
-        PillSurface.shared.start()
+        window.thin = Island.shared.start()
         analysing = false
         phase = .idle
         show(.waiting, "Starting…")

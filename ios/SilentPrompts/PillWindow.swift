@@ -71,7 +71,7 @@ final class PillWindow: NSObject, AVPictureInPictureControllerDelegate {
         let host = AVPictureInPictureVideoCallViewController()
         host.view.backgroundColor = PillView.dark
         pill.isHidden = thin
-        if thin {  // the words are shown elsewhere (PillSurface); as wide as iOS allows makes it a line about 5 points high
+        if thin {  // the words are shown elsewhere (Island.swift); as wide as iOS allows makes it a line about 5 points high
             pill.onResize = nil
             host.preferredContentSize = CGSize(width: 8000, height: 100)
         } else {  // the window itself is the pill, so it has to change shape with the words

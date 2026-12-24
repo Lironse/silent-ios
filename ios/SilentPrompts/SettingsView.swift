@@ -6,7 +6,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var url = Settings.serverURL
     @State private var stay = Settings.stayMinutes
-    @State private var surface = Settings.surface
     @State private var handoff = Settings.handoff
     @State private var keyboardOn = Settings.keyboardOn
     @State private var copied = false
@@ -32,20 +31,16 @@ struct SettingsView: View {
                     Text("Run run-phone.bat on the PC and paste the https link it prints (it ends in ?k=…).")
                 }
                 Section {
-                    Picker(selection: $surface) {
-                        ForEach(Surface.allCases) { Text($0.name).tag($0) }
-                    } label: { RowLabel("Words appear in", "capsule.fill", .indigo) }
-                    Button { Settings.surface = surface; Task { await PillSurface.shared.demo() } } label: { RowLabel("Try it", "play.fill", .green) }
-                        .disabled(surface == .window)
-                } header: { Text("The pill") } footer: {
-                    Text("Try it goes to the Home Screen and plays a made-up command. It needs no PC. The Dynamic Island needs an iPhone that has one.")
+                    Button { Task { await Island.shared.demo() } } label: { RowLabel("Try it", "play.fill", .green) }
+                } header: { Text("Dynamic Island") } footer: {
+                    Text("Goes to the Home Screen and plays a made-up command. It needs no PC.")
                 }
                 Section {
                     Picker(selection: $stay) {
                         Text("Close at once").tag(0)
                         ForEach([1, 2, 5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
                     } label: { RowLabel("Stay up", "timer", .orange) }
-                } header: { Text("Floating pill") } footer: {
+                } header: { Text("Staying ready") } footer: {
                     Text("While the pill stays up after a command, the camera stays on (green dot) but nothing is read or sent until you press the button. The next press then works on top of the app you're in. Needs iOS 26 or later.")
                 }
                 Section {
@@ -77,7 +72,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        Settings.surface = surface; Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
+                        Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
                         dismiss(); onSave()
                     }
                     .disabled(!linkOK)
