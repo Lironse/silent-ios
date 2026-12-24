@@ -19,6 +19,12 @@ enum Settings {
         set { UserDefaults.standard.set(newValue, forKey: "stayMinutes") }
     }
 
+    /// The first-run setup was finished.
+    static var setUp: Bool {
+        get { UserDefaults.standard.bool(forKey: "setUp") }
+        set { UserDefaults.standard.set(newValue, forKey: "setUp") }
+    }
+
     /// Pass words that name no app to the "Silent Ask" shortcut. Off until the user has made that shortcut.
     static var handoff: Bool {
         get { UserDefaults.standard.bool(forKey: "handoff") }

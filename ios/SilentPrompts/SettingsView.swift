@@ -55,6 +55,7 @@ struct SettingsView: View {
                     Text("The keyboard works after you run the shortcut Start Silent Keyboard. Turn this on to let it work after every command too: the pill and camera then stay up for at least 30 minutes.")
                 }
                 Section {
+                    NavigationLink { SetupView(pushed: true) {} } label: { RowLabel("Setup and permissions", "checklist", .green) }
                     Button { UIPasteboard.general.string = Log.text; copied = true } label: {
                         RowLabel(copied ? "Copied" : "Copy the log", copied ? "checkmark" : "doc.text.fill", .gray)
                     }

@@ -43,6 +43,7 @@ final class SessionModel: ObservableObject {
     private var analysing = false   // off while the pill only stands by: frames are dropped unread
     private var idleTimer: DispatchWorkItem?, connectTimer: DispatchWorkItem?, standbyTimer: DispatchWorkItem?, deadline: DispatchWorkItem?
     private var waiter: CheckedContinuation<URL, Error>?
+    private var alone = false       // the press came from the Silent action, which opens apps and answers by itself
     /// The keyboard's request being read, if any (see KeyboardLink.swift). Free text instead of an app command.
     private(set) var dictationID: Int?
     var keyboardStandby = false   // the pill is up only to wait for the keyboard
@@ -104,11 +105,12 @@ final class SessionModel: ObservableObject {
     /// Must stay on the main actor: a plain async method would run on a background thread, and building the pill window
     /// there crashes the app.
     @MainActor
-    func runFromIntent() async throws -> URL {
+    func runFromIntent(alone: Bool = false) async throws -> URL {
         Log.add("button pressed, \(isWarm ? "pill already up" : "starting from scratch")")
         answer(.failure(SilentError(message: "Started again")))
         return try await withCheckedThrowingContinuation { c in
             waiter = c
+            self.alone = alone
             let d = DispatchWorkItem { [weak self] in self?.fail("The PC took too long") }
             deadline = d
             DispatchQueue.main.asyncAfter(deadline: .now() + intentLimit, execute: d)
@@ -121,6 +123,30 @@ final class SessionModel: ObservableObject {
                 guard let self else { return }
                 if ok { self.leaveScreen() } else { self.overlay = false }  // no window: carry on inside the app
             }
+        }
+    }
+
+    /// The Silent action's second half: open the app that was read, or answer the words, with no shortcut to build.
+    @MainActor
+    func finishAlone(_ url: URL) async throws {
+        if let app = action {
+            guard AppOpener.open(app) else {
+                show(.problem, "Couldn't open \(app.name)")
+                throw SilentError(message: "Couldn't open \(app.name). Is it installed?")
+            }
+            return
+        }
+        standbyTimer?.cancel()
+        show(.reading, "Thinking…")
+        do {
+            let said = try await Answer.ask(text)
+            Log.add("answered on the phone")
+            show(.done, said)
+            settle(after: max(5, Double(said.count) / 14))  // time to read it
+        } catch {
+            show(.problem, "No answer")
+            settle()
+            throw error
         }
     }
 
@@ -173,14 +199,14 @@ final class SessionModel: ObservableObject {
     }
 
     /// After a command: keep the pill and the camera for the next press, or put both away.
-    private func settle() {
+    private func settle(after pause: Double = 1.8) {
         cancelWork()
         analysing = false
         standbyTimer?.cancel()
         updateLight()
         guard overlay else { lowLight.reset(); tracker.lift = false; camera.setLowLight(false); camera.stop(); return }
         let minutes = keyboardWaiting ? max(Settings.stayMinutes, 30) : Settings.stayMinutes
-        after(1.8) { [weak self] in
+        after(pause) { [weak self] in
             guard let self, self.overlay, !self.busy else { return }
             guard minutes > 0 else { self.end("Done"); return }
             self.show(.waiting, self.keyboardWaiting ? "Ready for the keyboard" : "")
@@ -489,7 +515,7 @@ final class SessionModel: ObservableObject {
             // Act on the first full reading, already snapped to the command list, without waiting for the refinement.
             if w.isEmpty { fail("Didn't catch that") }
             else if let app = AppCommands.resolve(said) { conclude(said, app, sure: (w.map(\.conf).min() ?? 1) >= 0.4) }
-            else if Settings.handoff, let url = AppCommands.handoff(said) { passOn(said, url) }
+            else if Settings.handoff || (alone && Answer.available), let url = AppCommands.handoff(said) { passOn(said, url) }
             else { fail("No app in: \(said)") }
         case "error": fail((m["error"] as? String) ?? "The PC reported an error")
         default: break
@@ -526,7 +552,7 @@ final class SessionModel: ObservableObject {
         text = said
         phase = .done
         Log.add("passed on to the shortcut: \(said) [\(debug)]")
-        show(.done, said.lowercased(), tag: "Sent to Apple Intelligence")
+        show(.done, said.lowercased(), tag: alone ? "" : "Sent to Apple Intelligence")
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         settle()
         if waiter != nil {

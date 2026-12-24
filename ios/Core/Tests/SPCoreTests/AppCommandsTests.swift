@@ -31,6 +31,10 @@ final class AppCommandsTests: XCTestCase {
         }
     }
 
+    func testEveryAppHasABundleID() {
+        XCTAssertEqual(Set(AppCommands.apps.map(\.name)), Set(AppCommands.bundles.keys))
+    }
+
     func testHandoffLink() {
         XCTAssertEqual(AppCommands.handoff("WHAT'S THE WEATHER & TIME ")?.absoluteString,
                        "shortcuts://run-shortcut?name=Silent%20Ask&input=text&text=what's%20the%20weather%20%26%20time")

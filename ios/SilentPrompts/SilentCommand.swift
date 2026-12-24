@@ -15,19 +15,50 @@ struct ReadLipsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<URL> {
-        let model = SessionModel.shared
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *), !model.isWarm, UIApplication.shared.applicationState == .background {
-            // The camera and the pill can only start in front. With the pill already up, nothing needs to come forward.
-            let can = systemContext.currentMode.canContinueInForeground
-            Log.add("asked to run in the background, may come to the front: \(can)")
-            guard can else { throw SilentError(message: "Turn on Open When Run for Read My Lips in the shortcut") }
-            try await continueInForeground(alwaysConfirm: false)
-        }
+        if #available(iOS 26.0, *) { try await comeForwardIfNeeded() }
         #endif
-        return .result(value: try await model.runFromIntent())
+        return .result(value: try await SessionModel.shared.runFromIntent())
     }
 }
+
+/// The whole thing in one action, ready for the Action Button as soon as Silent is installed: reads the command, then opens
+/// the app or answers with Apple Intelligence itself.
+struct SilentIntent: AppIntent {
+    static var title: LocalizedStringResource = "Silent"
+    static var description = IntentDescription("Reads your lips, then opens the app you name or answers your question.")
+    static var openAppWhenRun = true
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+    #endif
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { try await comeForwardIfNeeded() }
+        #endif
+        let model = SessionModel.shared
+        try await model.finishAlone(try await model.runFromIntent(alone: true))
+        return .result()
+    }
+}
+
+#if compiler(>=6.2)
+@available(iOS 26.0, *)
+private extension AppIntent {
+    /// The camera and the pill can only start in front. With the pill already up, nothing needs to come forward.
+    @MainActor
+    func comeForwardIfNeeded() async throws {
+        guard !SessionModel.shared.isWarm, UIApplication.shared.applicationState == .background else { return }
+        let can = systemContext.currentMode.canContinueInForeground
+        Log.add("asked to run in the background, may come to the front: \(can)")
+        guard can else { throw SilentError(message: "Turn on Open When Run for this action in the shortcut") }
+        try await continueInForeground(alwaysConfirm: false)
+    }
+}
+#endif
 
 /// Same, but always brings Silent to the front first. A spare in case iOS asks for confirmation with the one above.
 struct ReadLipsInFrontIntent: AppIntent {
@@ -56,8 +87,8 @@ struct StartKeyboardIntent: AppIntent {
 
 struct SilentShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: ReadLipsIntent(), phrases: ["Read my lips with \(.applicationName)"],
-                    shortTitle: "Read My Lips", systemImageName: "mouth.fill")
+        AppShortcut(intent: SilentIntent(), phrases: ["Read my lips with \(.applicationName)"],
+                    shortTitle: "Silent", systemImageName: "mouth.fill")
         AppShortcut(intent: StartKeyboardIntent(), phrases: ["Start the keyboard with \(.applicationName)"],
                     shortTitle: "Start Silent Keyboard", systemImageName: "keyboard")
     }

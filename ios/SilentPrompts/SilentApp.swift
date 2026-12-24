@@ -22,6 +22,8 @@ struct SilentApp: App {
             PipLabView().frame(width: 300, height: 75)
         } else if CommandLine.arguments.contains("-film") {
             PillFilm()
+        } else if CommandLine.arguments.contains("-setup") {
+            SetupView {}
         } else if CommandLine.arguments.contains("-settings") {
             Backdrop(kind: .waiting).sheet(isPresented: .constant(true)) { SettingsView {} }
         } else if CommandLine.arguments.contains("-keyboard") {

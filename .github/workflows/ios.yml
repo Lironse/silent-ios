@@ -1,17 +1,18 @@
 name: iOS app
 on:
   workflow_dispatch:
-    inputs: {os: {type: string, default: macos-26}}
+    inputs: {os: {type: string, default: macos-15}}
 jobs:
   lab:
     strategy: {fail-fast: false, matrix: {part: [iphone]}}
-    runs-on: ${{ inputs.os || 'macos-26' }}
+    runs-on: ${{ inputs.os || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - env: {PART: "${{ matrix.part }}"}
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
           brew install xcodegen >/dev/null; cd ios && xcodegen generate
+          (cd Core && swift test 2>&1 | grep -E 'error|failed|Executed' | sort -u)
           xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
           set +e
@@ -35,6 +36,7 @@ jobs:
             xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -film; sleep 1
             for i in $(seq 1 12); do xcrun simctl io "$ID" screenshot shots/film$(printf %02d $i).png 2>/dev/null; sleep 0.4; done
             xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -pillgallery; sleep 3; xcrun simctl io "$ID" screenshot shots/gallery.png
+            xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -setup; sleep 3; xcrun simctl io "$ID" screenshot shots/setup.png
             pics shots
             xcodebuild test-without-building -project SilentPrompts.xcodeproj -scheme SilentPrompts -derivedDataPath buildsim -destination "id=$ID" 2>&1 | grep -E "LAB|Test Case|error" | head -40
             pics /tmp/ui

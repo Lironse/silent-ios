@@ -36,6 +36,18 @@ enum AppCommands {
         ("shortcuts", "shortcuts://", []),
     ]
 
+    /// Bundle ids, for opening an app from behind another one, where links are refused (AppOpener.swift).
+    static let bundles = [
+        "instagram": "com.burbn.instagram", "whatsapp": "net.whatsapp.WhatsApp", "spotify": "com.spotify.client",
+        "youtube": "com.google.ios.youtube", "tiktok": "com.zhiliaoapp.musically", "snapchat": "com.toyopagroup.picaboo",
+        "facebook": "com.facebook.Facebook", "messenger": "com.facebook.Messenger", "twitter": "com.atebits.Tweetie2",
+        "telegram": "ph.telegra.Telegraph", "discord": "com.hammerandchisel.discord", "reddit": "com.reddit.Reddit",
+        "linkedin": "com.linkedin.LinkedIn", "netflix": "com.netflix.Netflix", "maps": "com.apple.Maps",
+        "waze": "com.waze.iphone", "gmail": "com.google.Gmail", "chrome": "com.google.chrome.ios",
+        "messages": "com.apple.MobileSMS", "mail": "com.apple.mobilemail", "calendar": "com.apple.mobilecal",
+        "music": "com.apple.Music", "photos": "com.apple.mobileslideshow", "shortcuts": "com.apple.shortcuts",
+    ]
+
     static let verbs = ["open", "launch"]
     static let filler: Set<String> = ["a", "an", "the", "to", "that", "please", "me", "my", "up", "for", "about", "of"]
 

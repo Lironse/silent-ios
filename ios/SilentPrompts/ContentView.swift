@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var model: SessionModel
     @State private var showSettings = false
+    @State private var showSetup = !Settings.setUp && Settings.endpoints() == nil
     @Environment(\.accessibilityReduceMotion) private var still
 
     private var resting: Bool { [.done, .failed, .idle].contains(model.phase) }
@@ -27,6 +28,7 @@ struct ContentView: View {
             .padding(.horizontal, 20).padding(.vertical, 12)
             .animation(still ? nil : .smooth(duration: 0.35), value: model.phase)
         }
+        .fullScreenCover(isPresented: $showSetup) { SetupView { showSetup = false; model.begin() } }
         .sheet(isPresented: $showSettings) { SettingsView { model.begin() } }
     }
 
