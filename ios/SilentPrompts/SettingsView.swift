@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var url = Settings.serverURL
     @State private var stay = Settings.stayMinutes
+    @State private var surface = Settings.surface
     @State private var handoff = Settings.handoff
     @State private var keyboardOn = Settings.keyboardOn
     @State private var copied = false
@@ -29,6 +30,15 @@ struct SettingsView: View {
                     }
                 } header: { Text("PC server link") } footer: {
                     Text("Run run-phone.bat on the PC and paste the https link it prints (it ends in ?k=…).")
+                }
+                Section {
+                    Picker(selection: $surface) {
+                        ForEach(Surface.allCases) { Text($0.name).tag($0) }
+                    } label: { RowLabel("Words appear in", "capsule.fill", .indigo) }
+                    Button { Settings.surface = surface; Task { await PillSurface.shared.demo() } } label: { RowLabel("Try it", "play.fill", .green) }
+                        .disabled(surface == .window)
+                } header: { Text("The pill") } footer: {
+                    Text("Try it goes to the Home Screen and plays a made-up command. It needs no PC. The Dynamic Island needs an iPhone that has one.")
                 }
                 Section {
                     Picker(selection: $stay) {
@@ -67,7 +77,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
+                        Settings.surface = surface; Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
                         dismiss(); onSave()
                     }
                     .disabled(!linkOK)

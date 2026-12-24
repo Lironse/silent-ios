@@ -25,6 +25,12 @@ enum Settings {
         set { UserDefaults.standard.set(newValue, forKey: "setUp") }
     }
 
+    /// Where the words show over other apps.
+    static var surface: Surface {
+        get { Surface(rawValue: UserDefaults.standard.string(forKey: "surface") ?? "") ?? .island }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "surface") }
+    }
+
     /// Pass words that name no app to the "Silent Ask" shortcut. Off until the user has made that shortcut.
     static var handoff: Bool {
         get { UserDefaults.standard.bool(forKey: "handoff") }

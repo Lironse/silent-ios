@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UserNotifications
 
 /// First run: everything Silent needs, on one screen. One button brings up all of iOS's permission questions in a row.
 /// Two things iOS leaves to the user: answering those questions, and picking Silent for the Action Button.
@@ -68,6 +69,7 @@ struct SetupView: View {
         save()
         _ = await AVCaptureDevice.requestAccess(for: .video)
         camera = AVCaptureDevice.authorizationStatus(for: .video)
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])  // for the glass banner
         // Reaching the PC also brings up the Local Network question when the link is an address on the home network.
         guard let api = Settings.endpoints(url)?.api else { return }
         var ask = URLRequest(url: api("/api/health"), timeoutInterval: 12)

@@ -8,8 +8,8 @@ final class PillWindow: NSObject, AVPictureInPictureControllerDelegate {
     /// The user closed the window (X) or tapped it to return to Silent.
     var onClosedByUser: (() -> Void)?
     let pill = PillView()
-    /// Whether iOS shows what is behind the window where the content is clear. NOT PROVEN YET: PipLab.swift tests it.
-    static let seeThrough = false
+    /// The window only keeps the camera on and shows nothing. Set before `start`.
+    var thin = false
     private var controller: AVPictureInPictureController?
     private var starting: ((Bool) -> Void)?
     private var attempt = 0
@@ -69,11 +69,12 @@ final class PillWindow: NSObject, AVPictureInPictureControllerDelegate {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch { Log.add("audio session: \(error.localizedDescription)") }
         let host = AVPictureInPictureVideoCallViewController()
-        if Self.seeThrough {  // a wide, invisible stage; the pill grows and shrinks inside it
-            host.preferredContentSize = CGSize(width: 720, height: 120)
-            host.view.backgroundColor = .clear
+        host.view.backgroundColor = PillView.dark
+        pill.isHidden = thin
+        if thin {  // the words are shown elsewhere (PillSurface); as wide as iOS allows makes it a line about 5 points high
+            pill.onResize = nil
+            host.preferredContentSize = CGSize(width: 8000, height: 100)
         } else {  // the window itself is the pill, so it has to change shape with the words
-            host.view.backgroundColor = PillView.dark
             pill.fills = true
             pill.onResize = { [weak host] s in
                 guard let host, s.height > 0 else { return }

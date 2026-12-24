@@ -18,7 +18,13 @@ final class SessionModel: ObservableObject {
     @Published private(set) var debug = ""           // one line of connection facts, shown small at the bottom
     @Published private(set) var fillLight = false    // dark room and Silent is in front: the screen goes white as a lamp
     @Published private(set) var overlay = false      // the pill floats (or is about to) instead of living in the app
-    @Published private(set) var pill = PillState() { didSet { window.pill.state = pill } }
+    @Published private(set) var pill = PillState() {
+        didSet {
+            window.pill.state = pill
+            guard overlay, pill != oldValue else { return }
+            MainActor.assumeIsolated { PillSurface.shared.show(pill) }
+        }
+    }
 
     let window = PillWindow()
     private let camera = CameraService()
@@ -119,6 +125,8 @@ final class SessionModel: ObservableObject {
             begin()
             guard phase != .failed else { return }  // no server link yet: stay in Silent
             overlay = true
+            window.thin = Settings.surface != .window
+            PillSurface.shared.start()
             window.start { [weak self] ok in
                 guard let self else { return }
                 if ok { self.leaveScreen() } else { self.overlay = false }  // no window: carry on inside the app
@@ -188,6 +196,7 @@ final class SessionModel: ObservableObject {
         lowLight.reset(); tracker.lift = false; camera.setLowLight(false)
         updateLight()
         show(.waiting, "Paused")
+        MainActor.assumeIsolated { PillSurface.shared.stop() }
         postDictation(error: why)
         answer(.failure(SilentError(message: why)))
     }
@@ -459,6 +468,8 @@ final class SessionModel: ObservableObject {
         reset()
         keyboardStandby = true
         overlay = true
+        window.thin = Settings.surface != .window
+        PillSurface.shared.start()
         analysing = false
         phase = .idle
         show(.waiting, "Starting…")
