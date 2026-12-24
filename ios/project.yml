@@ -16,9 +16,11 @@ targets:
     sources:
       - SilentPrompts
       - path: Core/Sources/SPCore
+      - Shared
       - path: SilentKeyboard/KeyboardViewController.swift  # only for the picture test in Debug, see EXCLUDED below
     dependencies:
       - target: SilentKeyboard
+      - target: SilentWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts
@@ -33,6 +35,7 @@ targets:
       properties:
         CFBundleDisplayName: Silent
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
@@ -70,3 +73,37 @@ targets:
             PrefersRightToLeft: false
             PrimaryLanguage: en-US
             RequestsOpenAccess: true
+  # Draws the pill in the Dynamic Island.
+  SilentWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SilentWidgets
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SilentWidgets/Info.plist
+    info:
+      path: SilentWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Silent
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  LabTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [LabTests]
+    dependencies:
+      - target: SilentPrompts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts.labtests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SilentPrompts:
+    build:
+      targets: {SilentPrompts: all}
+    test:
+      targets: [LabTests]

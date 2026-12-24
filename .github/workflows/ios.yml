@@ -3,36 +3,38 @@ on:
   workflow_dispatch:
 jobs:
   lab:
-    strategy: {fail-fast: false, matrix: {os: [macos-26]}}
-    runs-on: ${{ matrix.os }}
+    strategy: {fail-fast: false, matrix: {part: [ipad, iphone]}}
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          ls -d /Applications/Xcode*.app; xcrun simctl list runtimes
+      - env: {PART: "${{ matrix.part }}"}
+        run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
           brew install xcodegen >/dev/null; cd ios && xcodegen generate
           xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
           set +e
-          IPAD=$(xcrun simctl list devices available | grep -E 'iPad (Pro|Air)' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl bootstatus "$IPAD" -b >/dev/null
-          xcrun simctl install "$IPAD" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
-          mkdir shots
-          xcrun simctl launch --console-pty --terminate-running-process "$IPAD" com.lironse.silentprompts -lab clear > /tmp/clear.log 2>&1 &
-          for i in $(seq 40); do grep -q "LAB started" /tmp/clear.log && break; sleep 1; done; sleep 3
-          xcrun simctl io "$IPAD" screenshot shots/clear.png
-          xcrun simctl launch --console-pty --terminate-running-process "$IPAD" com.lironse.silentprompts -lab resize > /tmp/resize.log 2>&1 &
-          for i in $(seq 40); do grep -q "LAB started" /tmp/resize.log && break; sleep 1; done; sleep 2
-          for i in $(seq 9); do xcrun simctl io "$IPAD" screenshot shots/r$i.png; sleep 1.3; done
-          grep LAB /tmp/clear.log | head -80; grep "LAB ratio" /tmp/resize.log
-          pics() { (cd shots; for f in *.png; do f=${f%.png}; sips -Z 1400 -s format jpeg $f.png --out $f.jpg >/dev/null; echo "SHOT-$f $(base64 -i $f.jpg | tr -d '\n')"; done; rm -f *.png *.jpg); }
-          pics
-          for m in open-ls open-intent open-intent-web; do
-            xcrun simctl launch --console-pty --terminate-running-process "$IPAD" com.lironse.silentprompts -lab $m > /tmp/$m.log 2>&1 &
-            for i in $(seq 25); do grep -q "LAB state" /tmp/$m.log && break; sleep 1; done; sleep 4
-            xcrun simctl io "$IPAD" screenshot shots/$m.png; echo "== $m"; grep LAB /tmp/$m.log | tail -4
-            xcrun simctl terminate "$IPAD" com.apple.Maps || true
-          done
-          xcrun simctl launch "$IPAD" com.lironse.silentprompts -film; sleep 1
-          for i in $(seq 8); do xcrun simctl io "$IPAD" screenshot shots/film$i.png; sleep 0.6; done
-          pics
+          mkdir -p shots /tmp/ui
+          pics() { (cd $1; for f in *.png; do f=${f%.png}; sips -Z 1000 -s format jpeg $f.png --out $f.jpg >/dev/null; echo "SHOT-$f $(base64 -i $f.jpg | tr -d '\n')"; done); }
+          K=$([ $PART = ipad ] && echo 'iPad (Pro|Air)' || echo 'iPhone 17 Pro')
+          ID=$(xcrun simctl list devices available | grep -E "$K" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$ID" -b >/dev/null
+          xcrun simctl install "$ID" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
+          if [ $PART = ipad ]; then
+            for m in resize open-intent-web open-ls; do
+              xcrun simctl launch --console-pty --terminate-running-process "$ID" com.lironse.silentprompts -lab $m > /tmp/$m.log 2>&1 &
+              for i in $(seq 40); do grep -q "LAB started" /tmp/$m.log && break; sleep 0.5; done
+              if [ $m = resize ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force /tmp/r.mov & V=$!; sleep 19; kill -INT $V; wait $V; else sleep 7; xcrun simctl io "$ID" screenshot shots/$m.png; fi
+              echo "== $m"; grep -E "LAB (ratio|Open|LSA|state|failed)" /tmp/$m.log
+              xcrun simctl terminate "$ID" com.apple.Maps
+            done
+            echo "MOV-r $(base64 -i /tmp/r.mov | tr -d '\n')"
+            pics shots
+          else
+            xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -film; sleep 1
+            for i in $(seq 1 12); do xcrun simctl io "$ID" screenshot shots/film$(printf %02d $i).png 2>/dev/null; sleep 0.4; done
+            xcrun simctl launch --terminate-running-process "$ID" com.lironse.silentprompts -pillgallery; sleep 3; xcrun simctl io "$ID" screenshot shots/gallery.png
+            pics shots
+            xcodebuild test-without-building -project SilentPrompts.xcodeproj -scheme SilentPrompts -derivedDataPath buildsim -destination "id=$ID" 2>&1 | grep -E "LAB|Test Case|error" | head -40
+            pics /tmp/ui
+          fi
