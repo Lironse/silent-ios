@@ -82,52 +82,10 @@ struct PipLabView: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let v = UIView(); v.backgroundColor = .systemTeal
         let mode = PipLab.shared.mode
-        if mode == "island" || mode == "notify" { Task { await SurfaceLab.go(mode) }; return v }
+        if mode == "demo" { Task { await PillSurface.shared.demo() }; return v }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PipLab.shared.go(v) }
         return v
     }
     func updateUIView(_ v: UIView, context: Context) {}
-}
-#endif
-
-#if DEBUG
-import ActivityKit
-import UserNotifications
-
-/// Experiment 2: the same words in the Dynamic Island and in a notification banner, updated from behind.
-enum SurfaceLab {
-    static let steps: [(String, String, String)] = [
-        ("waiting", "", ""), ("listening", "Reading lips…", ""), ("listening", "open", ""), ("listening", "open instagram", ""),
-        ("reading", "change the shape and the color", ""), ("done", "open instagram", "Opening"), ("waiting", "", ""),
-    ]
-    @MainActor static func go(_ mode: String) async {
-        let task = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
-        if mode == "island" {
-            let first = ActivityContent(state: SilentActivity.ContentState(), staleDate: nil)
-            do {
-                let a = try Activity.request(attributes: SilentActivity(), content: first)
-                try? await Task.sleep(for: .seconds(3))
-                for s in steps + [("reading", "change the shape and the color", "")] {
-                    await a.update(ActivityContent(state: .init(kind: s.0, text: s.1, tag: s.2), staleDate: nil))
-                    print("LAB island", s.1)
-                    try? await Task.sleep(for: .seconds(1.3))
-                }
-                await a.update(ActivityContent(state: .init(kind: "reading", text: "change the shape and the color of the light"), staleDate: nil),
-                               alertConfiguration: AlertConfiguration(title: "Silent", body: "Silent", sound: .named("none")))
-            } catch { print("LAB island error", error) }
-        } else {
-            let c = UNUserNotificationCenter.current()
-            print("LAB notify allowed", (try? await c.requestAuthorization(options: [.alert])) ?? false)
-            try? await Task.sleep(for: .seconds(3))
-            for s in steps where !s.1.isEmpty {
-                let n = UNMutableNotificationContent(); n.title = s.1; n.body = s.2.isEmpty ? " " : "✓ " + s.2; n.interruptionLevel = .timeSensitive
-                try? await c.add(UNNotificationRequest(identifier: "pill", content: n, trigger: nil))
-                print("LAB notify", s.1)
-                try? await Task.sleep(for: .seconds(1.3))
-            }
-        }
-        try? await Task.sleep(for: .seconds(4))
-        UIApplication.shared.endBackgroundTask(task)
-    }
 }
 #endif
