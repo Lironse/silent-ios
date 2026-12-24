@@ -1,0 +1,72 @@
+name: SilentPrompts
+options:
+  bundleIdPrefix: com.lironse
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.4.0"
+    CURRENT_PROJECT_VERSION: "5"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  SilentPrompts:
+    type: application
+    platform: iOS
+    sources:
+      - SilentPrompts
+      - path: Core/Sources/SPCore
+      - path: SilentKeyboard/KeyboardViewController.swift  # only for the picture test in Debug, see EXCLUDED below
+    dependencies:
+      - target: SilentKeyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SilentPrompts/Info.plist
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: KeyboardViewController.swift
+    info:
+      path: SilentPrompts/Info.plist
+      properties:
+        CFBundleDisplayName: Silent
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # voip is what lets iOS 18+ keep the camera on behind Picture in Picture. Fine for a sideloaded app; App Review
+        # would reject it, because Silent makes no calls (guideline 2.5.4).
+        UIBackgroundModes: [voip, audio]
+        NSCameraUsageDescription: Silent reads your lips with the front camera. Video is only sent to the server you set up.
+        NSLocalNetworkUsageDescription: Silent talks to your own PC on your network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+  # The Silent keyboard. iOS gives a keyboard no camera and no microphone, so it only asks the app (through the PC) to read
+  # your lips and types the words it gets back. RequestsOpenAccess is the "Allow Full Access" switch (network).
+  SilentKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SilentKeyboard
+      - path: Core/Sources/SPCore/KeyboardRelay.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lironse.silentprompts.keyboard
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SilentKeyboard/Info.plist
+    info:
+      path: SilentKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Silent
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true

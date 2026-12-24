@@ -1,0 +1,14 @@
+__pycache__/
+.pytest_cache/
+*.onnx
+.env
+.venv/
+models/
+chaplin/
+.chaplin-*
+profiles/
+benchmark/data/
+benchmark/results/
+clips/
+out/
+benchmark/custom/testkit/

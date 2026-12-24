@@ -1,0 +1,25 @@
+# One phrase per line for SP_PHRASES (generated from web/launch.js; tests/test_launch.mjs keeps them in sync).
+open instagram
+open whatsapp
+open spotify
+open youtube
+open tiktok
+open snapchat
+open facebook
+open messenger
+open twitter
+open telegram
+open discord
+open reddit
+open linkedin
+open netflix
+open maps
+open waze
+open gmail
+open chrome
+open messages
+open mail
+open calendar
+open music
+open photos
+open shortcuts
