@@ -19,7 +19,7 @@ struct SilentApp: App {
         if CommandLine.arguments.contains("-pillgallery") {
             PillGallery()
         } else if CommandLine.arguments.contains("-demo") {
-            Backdrop(kind: .waiting).task { try? await Task.sleep(for: .seconds(1)); await Island.shared.demo() }
+            Backdrop(kind: .waiting).task { try? await Task.sleep(for: .seconds(1)); await Island.shared.demo(); await Island.shared.demo() }
         } else if CommandLine.arguments.contains("-film") {
             PillFilm()
         } else if CommandLine.arguments.contains("-setup") {

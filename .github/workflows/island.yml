@@ -1,0 +1,22 @@
+name: Island pictures
+on: {workflow_dispatch: {inputs: {os: {type: string, default: macos-26}}}}
+jobs:
+  island:
+    runs-on: ${{ inputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"; xcodebuild -version
+          brew install xcodegen >/dev/null; cd ios && xcodegen generate
+          xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
+          set +e; mkdir shots
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro ' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$ID" -b >/dev/null; sleep 20
+          xcrun simctl install "$ID" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
+          xcrun simctl launch --console-pty "$ID" com.lironse.silentprompts -demo > /tmp/demo.log 2>&1 &
+          for i in $(seq 60); do grep -q "island:" /tmp/demo.log && break; sleep 0.5; done
+          for i in $(seq -w 1 45); do xcrun simctl io "$ID" screenshot shots/island$i.png 2>/dev/null; echo "T $i $(date +%T)"; sleep 0.3; done
+          cat /tmp/demo.log
+          xcrun simctl spawn "$ID" log show --last 3m --style compact --predicate 'process == "chronod" OR process == "liveactivitiesd" OR process CONTAINS "SilentWidgets"' 2>/dev/null | grep -i "silent" | grep -iE "error|fail|den|budget|not " | cut -c1-260 | tail -25
+          cd shots; for f in *.png; do f=${f%.png}; sips -Z 1000 -s format jpeg $f.png --out /tmp/$f.jpg >/dev/null; echo "SHOT-$f $(base64 -i /tmp/$f.jpg | tr -d '\n')"; done

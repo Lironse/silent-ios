@@ -59,6 +59,9 @@ final class Island {
         shown = s
         await a.update(ActivityContent(state: SilentActivity.ContentState(kind: "\(s.kind)", text: s.text, tag: s.tag), staleDate: nil),
                        alertConfiguration: opens ? AlertConfiguration(title: "Silent", body: "Silent", sound: .named("silence.caf")) : nil)
+        #if DEBUG
+        print("LAB", Date().formatted(.dateTime.hour().minute().second()), a.activityState, a.content.state.text, "alert", opens)
+        #endif
     }
 
     /// Settings > Try it: a whole made-up command on the chosen surface over the Home Screen. No PC and no camera needed.
