@@ -13,7 +13,7 @@ jobs:
           brew install xcodegen >/dev/null; cd ios && xcodegen generate
           xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
-          xcrun simctl list devices available | grep -E '^--|iPad'
+          set +e
           IPAD=$(xcrun simctl list devices available | grep -E 'iPad (Pro|Air)' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl bootstatus "$IPAD" -b >/dev/null
           xcrun simctl install "$IPAD" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
@@ -24,14 +24,15 @@ jobs:
           xcrun simctl launch --console-pty --terminate-running-process "$IPAD" com.lironse.silentprompts -lab resize > /tmp/resize.log 2>&1 &
           for i in $(seq 40); do grep -q "LAB started" /tmp/resize.log && break; sleep 1; done; sleep 2
           for i in $(seq 9); do xcrun simctl io "$IPAD" screenshot shots/r$i.png; sleep 1.3; done
-          for m in open-app open-app-web open-ls open-intent open-intent-web; do
+          grep LAB /tmp/clear.log | head -80; grep "LAB ratio" /tmp/resize.log
+          pics() { (cd shots; for f in *.png; do f=${f%.png}; sips -Z 1400 -s format jpeg $f.png --out $f.jpg >/dev/null; echo "SHOT-$f $(base64 -i $f.jpg | tr -d '\n')"; done; rm -f *.png *.jpg); }
+          pics
+          for m in open-ls open-intent open-intent-web; do
             xcrun simctl launch --console-pty --terminate-running-process "$IPAD" com.lironse.silentprompts -lab $m > /tmp/$m.log 2>&1 &
             for i in $(seq 25); do grep -q "LAB state" /tmp/$m.log && break; sleep 1; done; sleep 4
-            xcrun simctl io "$IPAD" screenshot shots/$m.png; echo "== $m"; grep -A3 "LAB state" /tmp/$m.log
+            xcrun simctl io "$IPAD" screenshot shots/$m.png; echo "== $m"; grep LAB /tmp/$m.log | tail -4
             xcrun simctl terminate "$IPAD" com.apple.Maps || true
           done
           xcrun simctl launch "$IPAD" com.lironse.silentprompts -film; sleep 1
           for i in $(seq 8); do xcrun simctl io "$IPAD" screenshot shots/film$i.png; sleep 0.6; done
-          xcrun simctl launch --terminate-running-process "$IPAD" com.lironse.silentprompts -film; sleep 1
-          grep LAB /tmp/clear.log | head -80; grep "LAB ratio" /tmp/resize.log
-          cd shots; for f in *.png; do f=${f%.png}; sips -Z 1400 -s format jpeg $f.png --out $f.jpg >/dev/null; echo "SHOT-$f $(base64 -i $f.jpg | tr -d '\n')"; done
+          pics
