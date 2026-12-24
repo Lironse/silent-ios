@@ -63,7 +63,7 @@ jobs:
         run: |
           cd ios
           xcodebuild -project SilentPrompts.xcodeproj -scheme SilentPrompts -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath buildsim CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; exit 1; }
           ID=$(xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro ' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
@@ -76,9 +76,10 @@ jobs:
           shoot() { xcrun simctl launch --terminate-running-process "$1" com.lironse.silentprompts "$2"; sleep 6; xcrun simctl io "$1" screenshot "shots/$3.png"; }
           shoot "$ID" -settings settings; shoot "$ID" -setup setup; shoot "$ID" -keyboard keyboard
           # The Dynamic Island over the Home Screen, playing Settings > Try it.
-          mkdir -p /tmp/ui
-          xcodebuild test-without-building -project SilentPrompts.xcodeproj -scheme SilentPrompts -derivedDataPath buildsim -destination "id=$ID" 2>&1 | grep -E "Test Case|error"
-          cp /tmp/ui/*.png shots/
+          xcrun simctl launch --console-pty --terminate-running-process "$ID" com.lironse.silentprompts -demo > /tmp/demo.log 2>&1 &
+          for i in $(seq 60); do grep -q "island:" /tmp/demo.log && break; sleep 0.5; done
+          for i in $(seq -w 1 24); do xcrun simctl io "$ID" screenshot "shots/island$i.png" 2>/dev/null; sleep 0.2; done
+          grep "island: up" /tmp/demo.log
           # iOS 18 has no Liquid Glass: check that the fallback runs there and looks right.
           OLD=$(xcrun simctl list devices available | sed -n '/-- iOS 18/,/^-- /p' | grep -E 'iPhone 16' | head -1 | grep -oE '[0-9A-F-]{36}' || true)
           if [ -n "$OLD" ]; then

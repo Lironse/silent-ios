@@ -19,7 +19,7 @@ struct SilentApp: App {
         if CommandLine.arguments.contains("-pillgallery") {
             PillGallery()
         } else if CommandLine.arguments.contains("-demo") {
-            Backdrop(kind: .waiting).task { await Island.shared.demo() }
+            Backdrop(kind: .waiting).task { try? await Task.sleep(for: .seconds(1)); await Island.shared.demo() }
         } else if CommandLine.arguments.contains("-film") {
             PillFilm()
         } else if CommandLine.arguments.contains("-setup") {
@@ -54,7 +54,7 @@ struct PillGallery: View {
         PillState(kind: .waiting), PillState(kind: .listening, text: "Reading lips…"),
         PillState(kind: .listening, text: "open insta"), PillState(kind: .reading, text: "change the shape and the color"),
         PillState(kind: .done, text: "open instagram", tag: "Opening"),
-        PillState(kind: .done, text: "what is the weather today", tag: "Sent to Apple Intelligence"),
+        PillState(kind: .done, text: "what is the weather today", tag: "Asked"),
         PillState(kind: .problem, text: "Didn't catch that"),
     ]
     var body: some View {

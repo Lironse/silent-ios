@@ -13,8 +13,9 @@ final class Island {
 
     /// The camera cut-out is an island when the top safe area is this tall (47 or less with a notch).
     private static var exists: Bool {
-        let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first?.safeAreaInsets.top }.max() ?? 0
-        return UIDevice.current.userInterfaceIdiom == .phone && top >= 51
+        let top = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).map(\.safeAreaInsets.top).max() ?? 0
+        // 0: a cold start, before the first layout. Rather try the island than miss it.
+        return UIDevice.current.userInterfaceIdiom == .phone && (top == 0 || top >= 51)
     }
 
     /// True when the island shows the words. Call while Silent is in front: iOS only lets a Live Activity start there.

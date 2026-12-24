@@ -561,7 +561,7 @@ final class SessionModel: ObservableObject {
         text = said
         phase = .done
         Log.add("passed on to the shortcut: \(said) [\(debug)]")
-        show(.done, said.lowercased(), tag: alone ? "" : "Sent to Apple Intelligence")
+        show(.done, said.lowercased(), tag: alone ? "" : "Asked")
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         settle()
         if waiter != nil {
