@@ -1,10 +1,11 @@
 name: iOS app
 on:
   workflow_dispatch:
+    inputs: {os: {type: string, default: macos-26}}
 jobs:
   lab:
-    strategy: {fail-fast: false, matrix: {part: [ipad, iphone]}}
-    runs-on: macos-26
+    strategy: {fail-fast: false, matrix: {part: [iphone]}}
+    runs-on: ${{ inputs.os || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
       - env: {PART: "${{ matrix.part }}"}
@@ -16,7 +17,7 @@ jobs:
           set +e
           mkdir -p shots /tmp/ui
           pics() { (cd $1; for f in *.png; do f=${f%.png}; sips -Z 1000 -s format jpeg $f.png --out $f.jpg >/dev/null; echo "SHOT-$f $(base64 -i $f.jpg | tr -d '\n')"; done); }
-          K=$([ $PART = ipad ] && echo 'iPad (Pro|Air)' || echo 'iPhone 17 Pro')
+          K=$([ $PART = ipad ] && echo 'iPad (Pro|Air)' || echo 'iPhone 1[67] Pro ')
           ID=$(xcrun simctl list devices available | grep -E "$K" | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl bootstatus "$ID" -b >/dev/null
           xcrun simctl install "$ID" buildsim/Build/Products/Debug-iphonesimulator/SilentPrompts.app
