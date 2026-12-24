@@ -27,7 +27,7 @@ final class PillView: UIView {
 
     private let shadow = UIView(), shell: UIVisualEffectView, body = UIView()
     private let badge = CAGradientLayer(), icon = UIImageView(), holder = UIView()
-    private let words = UIView(), light = CAGradientLayer(), tag = UILabel()
+    private let words = UIView(), light = CAGradientLayer(), tagLabel = UILabel()
     private var labels: [UILabel] = []
     private var wanted = CGSize.zero
 
@@ -48,7 +48,7 @@ final class PillView: UIView {
         shell.clipsToBounds = true
         [shadow, shell, body].forEach(addSubview)
         body.clipsToBounds = true
-        body.addSubview(words); body.addSubview(tag)
+        body.addSubview(words); body.addSubview(tagLabel)
         // The badge lives outside the capsule, so it stays when the capsule is gone.
         addSubview(holder)
         badge.startPoint = CGPoint(x: 0.5, y: 0); badge.endPoint = CGPoint(x: 0.5, y: 1)
@@ -57,7 +57,7 @@ final class PillView: UIView {
         holder.addSubview(icon)
         light.startPoint = CGPoint(x: 0, y: 0.5); light.endPoint = CGPoint(x: 1, y: 0.5)
         light.colors = [0.45, 0.45, 1, 0.45, 0.45].map { UIColor(white: 0, alpha: $0).cgColor }
-        tag.textColor = Self.blue
+        tagLabel.textColor = Self.blue
         isAccessibilityElement = true
         accessibilityTraits = .updatesFrequently
         apply(from: nil)
@@ -86,7 +86,7 @@ final class PillView: UIView {
         accessibilityLabel = [state.text, state.tag].filter { !$0.isEmpty }.joined(separator: ", ")
         if accessibilityLabel?.isEmpty ?? true { accessibilityLabel = "Silent is ready" }
         swapWords(state.text.split(separator: " ").map(String.init))
-        tag.text = state.tag.isEmpty ? nil : "✓ " + state.tag
+        tagLabel.text = state.tag.isEmpty ? nil : "✓ " + state.tag
         guard bounds.width > 0 else { return }
         if old == nil || UIAccessibility.isReduceMotionEnabled { place(); return }
         UIView.animate(springDuration: 0.38, bounce: 0.12, options: [.beginFromCurrentState, .allowUserInteraction]) { self.place() }
@@ -143,9 +143,9 @@ final class PillView: UIView {
             x += w + space
         }
         let textWidth = max(0, x - space)
-        tag.font = UIFont.systemFont(ofSize: h * 0.29, weight: .medium)
-        let tagWidth = tag.text == nil ? 0 : ceil(tag.intrinsicContentSize.width)
-        tag.alpha = tag.text == nil ? 0 : 1
+        tagLabel.font = UIFont.systemFont(ofSize: h * 0.29, weight: .medium)
+        let tagWidth = tagLabel.text == nil ? 0 : ceil(tagLabel.intrinsicContentSize.width)
+        tagLabel.alpha = tagLabel.text == nil ? 0 : 1
         let content = textWidth + (tagWidth > 0 ? tagWidth + gap : 0)
 
         // The capsule: just the badge's circle when there is nothing to say.
@@ -166,7 +166,7 @@ final class PillView: UIView {
         body.frame = CGRect(x: left, y: r.minY, width: max(0, r.maxX - gap - left), height: h)
         let slide = min(0, body.bounds.width - content)
         words.frame = CGRect(x: slide, y: 0, width: textWidth, height: h)
-        tag.frame = CGRect(x: slide + textWidth + gap, y: 0, width: tagWidth, height: h)
+        tagLabel.frame = CGRect(x: slide + textWidth + gap, y: 0, width: tagWidth, height: h)
         shine()
 
         let size = CGSize(width: full, height: h)

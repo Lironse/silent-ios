@@ -1,5 +1,6 @@
 #if DEBUG
 import AVKit
+import AppIntents
 import SwiftUI
 import UIKit
 
@@ -49,6 +50,7 @@ final class PipLab: NSObject, AVPictureInPictureControllerDelegate {
         if let l = class_copyMethodList(AVPictureInPictureController.self, &n) { print("LAB methods", (0..<Int(n)).map { NSStringFromSelector(method_getName(l[$0])) }.filter { $0.hasPrefix("set") || $0.contains("ackground") || $0.contains("ransparen") }) }
         if mode != "opaque" { var v: UIView? = host.view; while let x = v { x.backgroundColor = .clear; x.isOpaque = false; x.layer.backgroundColor = nil; v = x.superview } }
         UIApplication.shared.perform(NSSelectorFromString("suspend"))
+        if mode.hasPrefix("open") { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.openTest() } }
         guard mode == "resize" else { return }
         for (i, r) in [1.0, 2, 3, 4, 6, 8, 10, 2, 1].enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3 + Double(i) * 2) {
@@ -57,6 +59,22 @@ final class PipLab: NSObject, AVPictureInPictureControllerDelegate {
             }
         }
     }
+    /// Can the app open another one while it is behind the Home Screen with its window floating?
+    func openTest() {
+        print("LAB state", UIApplication.shared.applicationState.rawValue)
+        let url = URL(string: mode.hasSuffix("web") ? "https://maps.apple.com/?q=cafe" : "maps://")!
+        if mode.hasPrefix("open-app") { UIApplication.shared.open(url) { print("LAB UIApplication.open", $0) } }
+        if mode.hasPrefix("open-ls") {
+            let c = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type
+            let w = c?.perform(NSSelectorFromString("defaultWorkspace"))?.takeUnretainedValue() as? NSObject
+            let r = w?.perform(NSSelectorFromString("openApplicationWithBundleID:"), with: "com.apple.Maps")
+            print("LAB LSApplicationWorkspace", w != nil, r != nil)
+        }
+        if mode.hasPrefix("open-intent") {
+            Task { do { let r = try await OpenURLIntent(url).perform(); print("LAB OpenURLIntent", type(of: r)) } catch { print("LAB OpenURLIntent error", error) } }
+        }
+    }
+
     func pictureInPictureController(_ c: AVPictureInPictureController, failedToStartPictureInPictureWithError e: Error) { print("LAB failed", e) }
 }
 
