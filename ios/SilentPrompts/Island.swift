@@ -10,6 +10,7 @@ final class Island {
     private var activity: Activity<SilentActivity>?
     private var next: PillState?, last: PillState?
     private var pumping = false
+    private var playing = false   // the demo is on: leaving the app must not end it
 
     /// The camera cut-out is an island when the top safe area is this tall (47 or less with a notch).
     private static var exists: Bool {
@@ -44,6 +45,7 @@ final class Island {
     }
 
     func stop() {
+        guard !playing else { return }
         next = nil; last = nil; shown = nil
         guard let a = activity else { return }
         activity = nil
@@ -59,13 +61,12 @@ final class Island {
         shown = s
         await a.update(ActivityContent(state: SilentActivity.ContentState(kind: "\(s.kind)", text: s.text, tag: s.tag), staleDate: nil),
                        alertConfiguration: opens ? AlertConfiguration(title: "Silent", body: "Silent", sound: .named("silence.caf")) : nil)
-        #if DEBUG
-        print("LAB", Date().formatted(.dateTime.hour().minute().second()), a.activityState, a.content.state.text, "alert", opens)
-        #endif
     }
 
-    /// Settings > Try it: a whole made-up command on the chosen surface over the Home Screen. No PC and no camera needed.
+    /// Settings > Try it: a whole made-up command over the Home Screen. No PC and no camera needed.
     func demo() async {
+        guard !playing else { return }
+        playing = true
         let task = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
         _ = start()
         UIApplication.shared.perform(NSSelectorFromString("suspend"))
@@ -78,6 +79,7 @@ final class Island {
             show(s)
             try? await Task.sleep(for: .seconds(1.4))
         }
+        playing = false
         stop()
         UIApplication.shared.endBackgroundTask(task)
     }
