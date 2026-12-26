@@ -560,7 +560,7 @@ final class SessionModel: ObservableObject {
     private func passOn(_ said: String, _ url: URL) {
         text = said
         phase = .done
-        Log.add("passed on to the shortcut: \(said) [\(debug)]")
+        Log.add("passed on [\(debug)]")
         show(.done, said.lowercased(), tag: alone ? "" : "Asked")
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         settle()

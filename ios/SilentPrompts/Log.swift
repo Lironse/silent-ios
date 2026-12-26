@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A short event log the user can copy from Settings, so one try on a real phone tells us what happened.
 /// Never put the server link or access key in it. Kept across launches, so it survives a crash.
@@ -8,6 +9,7 @@ enum Log {
 
     static func add(_ s: String) {
         let line = "\(stamp.string(from: Date())) \(s)"
+        os.Logger(subsystem: "com.lironse.silentprompts", category: "silent").notice("\(s, privacy: .public)")
         #if DEBUG
         FileHandle.standardError.write(Data("LOG \(Thread.isMainThread ? "main" : "BACKGROUND") \(line)\n".utf8))
         #endif

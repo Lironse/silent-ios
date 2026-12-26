@@ -5,6 +5,8 @@ struct SilentApp: App {
     @ObservedObject private var model = SessionModel.shared
     @Environment(\.scenePhase) private var phase
 
+    init() { Task { @MainActor in Island.shared.clearLeftovers() } }
+
     var body: some Scene {
         WindowGroup {
             root.preferredColorScheme(.dark)

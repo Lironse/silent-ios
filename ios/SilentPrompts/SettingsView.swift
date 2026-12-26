@@ -13,6 +13,10 @@ struct SettingsView: View {
 
     private var linkOK: Bool { Settings.endpoints(url) != nil }
 
+    private func save() {
+        Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -31,9 +35,14 @@ struct SettingsView: View {
                     Text("Run run-phone.bat on the PC and paste the https link it prints (it ends in ?k=…).")
                 }
                 Section {
-                    Button { Task { await Island.shared.demo() } } label: { RowLabel("Try it", "play.fill", .green) }
+                    Button {
+                        // iOS can close an app that is still laying out this list when it leaves the screen.
+                        if linkOK { save() }
+                        dismiss()
+                        Task { try? await Task.sleep(for: .seconds(1)); await Island.shared.demo() }
+                    } label: { RowLabel("Try it", "play.fill", .green) }
                 } header: { Text("Dynamic Island") } footer: {
-                    Text("Goes to the Home Screen and plays a made-up command. It needs no PC.")
+                    Text("Goes to the Home Screen and plays two made-up commands. The second one opens Maps. It needs no PC.")
                 }
                 Section {
                     Picker(selection: $stay) {
@@ -65,14 +74,14 @@ struct SettingsView: View {
                         RowLabel(copied ? "Copied" : "Copy the log", copied ? "checkmark" : "doc.text.fill", .gray)
                     }
                 } footer: {
-                    Text("If something goes wrong, copy this and paste it to Claude. It has no video and no access key.")
+                    Text("If something goes wrong, copy this and paste it to Claude. It has no video and no access key.\nSilent \(Bundle.main.version)")
                 }
             }
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
+                        save()
                         dismiss(); onSave()
                     }
                     .disabled(!linkOK)
@@ -82,6 +91,10 @@ struct SettingsView: View {
         }
         .tint(Look.accent)
     }
+}
+
+extension Bundle {
+    var version: String { "\(infoDictionary?["CFBundleShortVersionString"] ?? "?") (\(infoDictionary?["CFBundleVersion"] ?? "?"))" }
 }
 
 /// A settings row's name with a coloured icon tile, like the ones in iOS Settings.

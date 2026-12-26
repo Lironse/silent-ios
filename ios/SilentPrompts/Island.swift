@@ -63,7 +63,14 @@ final class Island {
                        alertConfiguration: opens ? AlertConfiguration(title: "Silent", body: "Silent", sound: .named("silence.caf")) : nil)
     }
 
-    /// Settings > Try it: a whole made-up command over the Home Screen. No PC and no camera needed.
+    /// iOS leaves the island up when it kills the app. Called at launch.
+    func clearLeftovers() {
+        guard activity == nil else { return }
+        for old in Activity<SilentActivity>.activities { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+    }
+
+    /// Settings > Try it: two made-up commands over the Home Screen. The second one really opens Maps, the way a command
+    /// does. No PC and no camera needed.
     func demo() async {
         guard !playing else { return }
         playing = true
@@ -71,16 +78,21 @@ final class Island {
         _ = start()
         UIApplication.shared.perform(NSSelectorFromString("suspend"))
         try? await Task.sleep(for: .seconds(1.5))
-        for s in [PillState(kind: .listening, text: "Reading lips…"), PillState(kind: .listening, text: "open"),
-                  PillState(kind: .listening, text: "open insta"), PillState(kind: .reading, text: "open instagram"),
-                  PillState(kind: .done, text: "open instagram", tag: "Opening"), PillState(kind: .waiting),
-                  PillState(kind: .listening, text: "change the shape and the color"),
-                  PillState(kind: .done, text: "change the shape and the color", tag: "Done"), PillState(kind: .waiting)] {
+        for s in [PillState(kind: .listening, text: "Reading lips…"), PillState(kind: .listening, text: "change the shape"),
+                  PillState(kind: .reading, text: "change the shape and the color"),
+                  PillState(kind: .done, text: "change the shape and the color", tag: "Done"), PillState(kind: .waiting),
+                  PillState(kind: .listening, text: "open"), PillState(kind: .done, text: "open maps", tag: "Opening")] {
             show(s)
             try? await Task.sleep(for: .seconds(1.4))
         }
+        if let maps = AppCommands.exact("open maps"), !AppOpener.open(maps) {
+            show(PillState(kind: .problem, text: "Couldn't open Maps"))
+            try? await Task.sleep(for: .seconds(2))
+        }
+        try? await Task.sleep(for: .seconds(1))
         playing = false
         stop()
+        Log.add("demo: finished")
         UIApplication.shared.endBackgroundTask(task)
     }
 }
