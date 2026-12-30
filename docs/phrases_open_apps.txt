@@ -23,3 +23,99 @@ open calendar
 open music
 open photos
 open shortcuts
+open pinterest
+open threads
+open signal
+open slack
+open zoom
+open teams
+open skype
+open viber
+open line
+open wechat
+open twitch
+open tumblr
+open bereal
+open disney plus
+open prime video
+open hulu
+open peacock
+open pandora
+open soundcloud
+open shazam
+open tidal
+open deezer
+open youtube music
+open google maps
+open google drive
+open google docs
+open google sheets
+open google slides
+open google calendar
+open google photos
+open google meet
+open outlook
+open word
+open excel
+open powerpoint
+open onenote
+open dropbox
+open notion
+open evernote
+open todoist
+open trello
+open bear
+open obsidian
+open ticktick
+open canva
+open figma
+open github
+open chatgpt
+open claude
+open one password
+open bitwarden
+open uber
+open lyft
+open doordash
+open uber eats
+open grubhub
+open instacart
+open amazon
+open ebay
+open etsy
+open airbnb
+open tripadvisor
+open yelp
+open opentable
+open citymapper
+open starbucks
+open venmo
+open paypal
+open cash app
+open robinhood
+open coinbase
+open tinder
+open duolingo
+open strava
+open calm
+open headspace
+open imdb
+open kindle
+open audible
+open zillow
+open vimeo
+open sonos
+open flipboard
+open facetime
+open phone
+open reminders
+open notes
+open wallet
+open health
+open podcasts
+open books
+open app store
+open find my
+open files
+open home
+open apple tv

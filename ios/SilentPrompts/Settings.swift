@@ -31,6 +31,13 @@ enum Settings {
         set { UserDefaults.standard.set(newValue, forKey: "handoff") }
     }
 
+    /// Search the App Store for "open <name>" when the name is not a known app, and offer what it finds. Sends the guessed
+    /// name (nothing else) to Apple. On unless turned off.
+    static var appLookup: Bool {
+        get { UserDefaults.standard.object(forKey: "appLookup") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "appLookup") }
+    }
+
     /// Answer the Silent keyboard after every command too, not only when Start Silent Keyboard was run. Keeps the pill and
     /// camera up for at least 30 minutes, so it is off unless asked for.
     static var keyboardOn: Bool {

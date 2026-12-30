@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var url = Settings.serverURL
     @State private var stay = Settings.stayMinutes
     @State private var handoff = Settings.handoff
+    @State private var lookup = Settings.appLookup
+    @State private var learnedCount = LearnedStore.shared.all.count
     @State private var keyboardOn = Settings.keyboardOn
     @State private var copied = false
     @State private var linkCopied = false
@@ -14,7 +16,7 @@ struct SettingsView: View {
     private var linkOK: Bool { Settings.endpoints(url) != nil }
 
     private func save() {
-        Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.keyboardOn = keyboardOn
+        Settings.serverURL = url; Settings.stayMinutes = stay; Settings.handoff = handoff; Settings.appLookup = lookup; Settings.keyboardOn = keyboardOn
     }
 
     var body: some View {
@@ -51,6 +53,16 @@ struct SettingsView: View {
                     } label: { RowLabel("Stay up", "timer", .orange) }
                 } header: { Text("Staying ready") } footer: {
                     Text("While the pill stays up after a command, the camera stays on (green dot) but nothing is read or sent until you press the button. The next press then works on top of the app you're in. Needs iOS 26 or later.")
+                }
+                Section {
+                    Toggle(isOn: $lookup) { RowLabel("Look up unknown apps", "magnifyingglass", .blue) }
+                    if learnedCount > 0 {
+                        Button(role: .destructive) { LearnedStore.shared.forgetAll(); learnedCount = 0 } label: {
+                            Text("Forget \(learnedCount) learned app\(learnedCount == 1 ? "" : "s")")
+                        }
+                    }
+                } header: { Text("Apps Silent doesn't know") } footer: {
+                    Text("Silent knows about 120 common apps. For any other name after \"open\", it searches the App Store, shows the top three and remembers the one you tap. Only the name you mouthed is sent to Apple. iOS gives apps no list of what is installed, so Silent can't check.")
                 }
                 Section {
                     Toggle(isOn: $handoff) { RowLabel("Ask Apple Intelligence", "sparkles", .purple) }

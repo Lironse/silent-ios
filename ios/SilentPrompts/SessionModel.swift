@@ -15,6 +15,7 @@ final class SessionModel: ObservableObject {
     @Published private(set) var hint = ""
     @Published private(set) var action: AppTarget?   // the app the phrase named
     @Published private(set) var opened = false       // false + action set = low confidence, waiting for a tap
+    @Published private(set) var candidates: [LearnedApp] = []  // App Store matches for an app name we don't know, waiting for a tap
     @Published private(set) var debug = ""           // one line of connection facts, shown small at the bottom
     @Published private(set) var fillLight = false    // dark room and Silent is in front: the screen goes white as a lamp
     @Published private(set) var overlay = false      // the pill floats (or is about to) instead of living in the app
@@ -49,6 +50,7 @@ final class SessionModel: ObservableObject {
     private var analysing = false   // off while the pill only stands by: frames are dropped unread
     private var idleTimer: DispatchWorkItem?, connectTimer: DispatchWorkItem?, standbyTimer: DispatchWorkItem?, deadline: DispatchWorkItem?
     private var waiter: CheckedContinuation<URL, Error>?
+    private var lookupRun = 0, lookedUp = ""   // which App Store search is current, and the app name it was for
     private var alone = false       // the press came from the Silent action, which opens apps and answers by itself
     /// The keyboard's request being read, if any (see KeyboardLink.swift). Free text instead of an app command.
     private(set) var dictationID: Int?
@@ -239,7 +241,7 @@ final class SessionModel: ObservableObject {
         phase = .connecting
         show(.waiting, "Starting…")
         client.connect(ep.ws)
-        if dictationID == nil { Task { await ServerClient.ensurePhrases(api: ep.api, phrases: AppCommands.phrases) } }
+        if dictationID == nil { Task { await ServerClient.ensurePhrases(api: ep.api, phrases: AppCommands.phrases(learned: LearnedStore.shared.all)) } }
         analysing = true
         #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-button") { fakeCamera(); return }
@@ -264,7 +266,7 @@ final class SessionModel: ObservableObject {
 
     private func reset() {
         preroll = []; frames = []; sent = 0; nextT = 0; openHist = []; lastMotion = 0
-        text = ""; hint = ""; action = nil; opened = false
+        text = ""; hint = ""; action = nil; opened = false; candidates = []; lookupRun += 1
         wsOpen = false; startSent = false; endWaiting = false
         framesSent = 0; received = 0; lastKind = "-"; lastError = ""; debug = ""
         idleTimer?.cancel(); connectTimer?.cancel()
@@ -523,8 +525,11 @@ final class SessionModel: ObservableObject {
             let said = w.map(\.text).joined(separator: " ")
             // Act on the first full reading, already snapped to the command list, without waiting for the refinement.
             if w.isEmpty { fail("Didn't catch that") }
-            else if let app = AppCommands.resolve(said) { conclude(said, app, sure: (w.map(\.conf).min() ?? 1) >= 0.4) }
+            else if let app = AppCommands.resolve(said, learned: LearnedStore.shared.all) { conclude(said, app, sure: (w.map(\.conf).min() ?? 1) >= 0.4) }
+            // "open <something we don't know>": search the App Store and let the user tap the right one. Needs a tap, so not from the floating pill.
+            else if Settings.appLookup, waiter == nil, let name = AppCommands.openQuery(said), name.split(separator: " ").count <= 3 { lookUp(said, name) }
             else if Settings.handoff || (alone && Answer.available), let url = AppCommands.handoff(said) { passOn(said, url) }
+            else if waiter != nil, let name = AppCommands.openQuery(said) { fail("Don't know \(name) yet. Say it inside Silent to add it") }
             else { fail("No app in: \(said)") }
         case "error": fail((m["error"] as? String) ?? "The PC reported an error")
         default: break
@@ -554,6 +559,50 @@ final class SessionModel: ObservableObject {
         } else {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
         }
+    }
+
+    /// The name after "open" is not a known app. Search the App Store; the user taps the right result, which is then learned.
+    private func lookUp(_ said: String, _ name: String) {
+        text = said
+        phase = .done  // keeps a later "refined" reading of the same clip from starting this again
+        lookupRun += 1
+        let run = lookupRun
+        Log.add("unknown app \"\(name)\", searching the App Store [\(debug)]")
+        show(.reading, "Looking up \(name)…")
+        Task { [weak self] in
+            let hits = await AppLookup.search(name)
+            await MainActor.run { self?.found(hits, said, name, run) }
+        }
+    }
+
+    private func found(_ hits: [LearnedApp], _ said: String, _ name: String, _ run: Int) {
+        guard run == lookupRun, phase == .done else { return }  // another command started meanwhile
+        if hits.isEmpty {
+            if Settings.handoff, let url = AppCommands.handoff(said) { passOn(said, url) } else { fail("No app called \(name)") }
+            return
+        }
+        candidates = hits
+        lookedUp = name
+        show(.done, said.lowercased(), tag: "Which one?")
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        settle()
+    }
+
+    /// The user tapped the right one: keep it (and how they said it) so the next time it works like any other app.
+    func choose(_ app: LearnedApp) {
+        let kept = LearnedStore.shared.learn(app, heard: lookedUp)
+        candidates = []
+        Log.add("learned \(kept.name)")
+        if let ep = Settings.endpoints() {
+            Task { await ServerClient.ensurePhrases(api: ep.api, phrases: AppCommands.phrases(learned: LearnedStore.shared.all)) }
+        }
+        open(kept.target)
+    }
+
+    /// None fit: if Apple Intelligence is on, the words were probably not an app at all, so give them to it.
+    func noneOfThese() {
+        candidates = []
+        if Settings.handoff, let url = AppCommands.handoff(text) { passOn(text, url) } else { hint = "Try saying the app's name again" }
     }
 
     /// Not an app name: give the words to the user's "Silent Ask" shortcut.

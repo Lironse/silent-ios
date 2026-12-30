@@ -37,6 +37,8 @@ struct ContentView: View {
             Text("Dark room: the screen is lighting your face").font(.footnote).foregroundStyle(.black.opacity(0.65))
         } else if !model.hint.isEmpty {
             Text(model.hint).font(.body).foregroundStyle(.orange).multilineTextAlignment(.center)
+        } else if !model.candidates.isEmpty {
+            picks
         } else if unsure != nil {
             title("Did you mean this?", "The reading was unsure, so it waits for your tap.")
         } else if noLink {
@@ -44,6 +46,27 @@ struct ContentView: View {
         } else if model.phase != .done {
             title("Say it without sound", "Try “open Instagram” or “open maps”.")
         }
+    }
+
+    /// Apps the App Store found for a name Silent doesn't know. Tapping one opens its page and teaches Silent the name.
+    private var picks: some View {
+        VStack(spacing: 12) {
+            Text("Which one?").font(.system(.title2, design: .rounded, weight: .semibold)).foregroundStyle(.white)
+            Text("Tap the app you meant. Silent remembers it.").font(.callout).foregroundStyle(.white.opacity(0.7))
+            ForEach(model.candidates, id: \.trackID) { c in
+                Button { model.choose(c) } label: {
+                    HStack(spacing: 12) {
+                        AsyncImage(url: c.iconURL.flatMap(URL.init(string:))) { $0.resizable() } placeholder: { Color.white.opacity(0.15) }
+                            .frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        Text(c.name.capitalized)
+                    }
+                }
+                .mainButton()
+            }
+            Button("None of these") { model.noneOfThese() }.font(.callout).foregroundStyle(.white.opacity(0.8))
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 24)
     }
 
     private func title(_ head: String, _ sub: String) -> some View {

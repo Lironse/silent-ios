@@ -4,7 +4,7 @@ import UIKit
 /// the iOS 26.5 simulator, with the pill's window up). Fine for a sideloaded app, never for the App Store.
 enum AppOpener {
     static func open(_ app: AppTarget) -> Bool {
-        guard let id = AppCommands.bundles[app.name],
+        guard let id = app.bundleID ?? AppCommands.bundles[app.name],
               let type = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type,
               let space = type.perform(NSSelectorFromString("defaultWorkspace"))?.takeUnretainedValue() as? NSObject else { return false }
         let call = NSSelectorFromString("openApplicationWithBundleID:")

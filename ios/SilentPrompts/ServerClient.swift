@@ -73,16 +73,21 @@ final class ServerClient: NSObject, URLSessionWebSocketDelegate {
         report("server closed the connection (code \(code.rawValue) \(r))", t)
     }
 
-    /// Give the server the "open <app>" list if it has none, so near-misses snap to a real command.
+    /// Give the server the "open <app>" list (and any apps learned since), so near-misses snap to a real command.
     static func ensurePhrases(api: @escaping (String) -> URL, phrases: [String]) async {
         do {
             let (data, _) = try await URLSession.shared.data(from: api("/api/phrases"))
             let cur = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-            guard (cur["phrases"] as? [Any])?.isEmpty ?? true else { return }
+            // Add what the PC's list lacks (the longer app list, apps learned since) and keep what it has.
+            let have = (cur["phrases"] as? [String]) ?? []
+            // A list the user wrote themselves, with no "open ..." phrases in it, is left alone.
+            guard have.isEmpty || have.contains(where: { $0.hasPrefix("open ") }) else { return }
+            let missing = phrases.filter { !have.contains($0) }
+            guard !missing.isEmpty else { return }
             var req = URLRequest(url: api("/api/phrases"))
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "content-type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: ["phrases": phrases, "tau": cur["tau"] ?? 0.35])
+            req.httpBody = try JSONSerialization.data(withJSONObject: ["phrases": have + missing, "tau": cur["tau"] ?? 0.35])
             _ = try await URLSession.shared.data(for: req)
         } catch { /* snapping is an accuracy aid, not required */ }
     }
